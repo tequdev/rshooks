@@ -12,7 +12,9 @@
     clippy::indexing_slicing
 )]
 
-use rshooks_build::{NativeGuardError, Options, clean, validate_guards_native};
+use rshooks_build::{NativeGuardError, Options, clean, validate, validate_guards_native};
+
+mod common;
 
 /// Drift tripwire against `vendor/xahaud/SHA256SUMS` (the source of truth for
 /// the vendored hashes, regenerated only by `scripts/sync-vendor.sh`): an
@@ -191,31 +193,13 @@ fn native_checker_reports_exception_not_ub_on_malformed_leb128() {
     }
 }
 
-/// `wat` emits a name section, which the checker refuses; `clean` is not used
-/// because it also drops tables.
-#[allow(clippy::arithmetic_side_effects)]
-fn without_custom_sections(wasm: &[u8]) -> Vec<u8> {
-    let mut out = wasm[..8].to_vec();
-    let mut i = 8;
-    while i < wasm.len() {
-        let start = i;
-        let id = wasm[i];
-        // section sizes in these fixtures fit one LEB byte
-        i += 2 + usize::from(wasm[i + 1]);
-        if id != 0 {
-            out.extend_from_slice(&wasm[start..i]);
-        }
-    }
-    out
-}
-
-/// Rejections added for the memory/table section limits and the signed `_g`
-/// bound (`Guard.h`, `Enum.h` `max_*`). Each row is
+/// Memory/table section limits and the signed `_g` bound (`Guard.h`,
+/// `Enum.h` `max_*`). Each row is
 /// `(memory decl, table decl, maxiter, expected log fragment)`; `None` is
-/// the accepted shape. `validator::tests` repeats the rows against the Rust validator.
+/// the accepted shape. The Rust validator must agree with the native verdict.
 #[test]
 fn native_checker_enforces_memory_table_and_guard_bound_limits() {
-    let rows: [(&str, &str, i32, Option<&str>); 9] = [
+    let rows: &[(&str, &str, i32, Option<&str>)] = &[
         ("(memory 1)", "", 10, None),
         ("(memory 64)", "(table 1024 funcref)", 10, None),
         ("(memory 65)", "", 10, Some("more than 64 pages")),
@@ -231,7 +215,7 @@ fn native_checker_enforces_memory_table_and_guard_bound_limits() {
         ("(memory 1)", "", 65536, Some("maxiter must be a constant")),
         ("(memory 1)", "", -1, Some("maxiter must be a constant")),
     ];
-    for (memory, table, maxiter, expect) in rows {
+    for &(memory, table, maxiter, expect) in rows {
         let src = format!(
             r#"
             (module
@@ -251,8 +235,10 @@ fn native_checker_enforces_memory_table_and_guard_bound_limits() {
             "#,
             nops = "nop ".repeat(80),
         );
-        let w = without_custom_sections(&wat::parse_str(&src).expect("fixture is valid wat"));
+        let w = common::strip_custom_sections(&wat::parse_str(&src).expect("fixture is valid wat"));
         let label = format!("{memory} {table} maxiter={maxiter}");
+        let rust = validate(&w, &Options::default());
+        assert_eq!(rust.is_ok(), expect.is_none(), "{label}: {rust:?}");
         match (validate_guards_native(&w), expect) {
             (Ok(_), None) => {}
             (Err(NativeGuardError::Invalid { log, .. }), Some(fragment)) => {

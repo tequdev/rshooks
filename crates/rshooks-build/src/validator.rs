@@ -763,44 +763,4 @@ mod tests {
         let err = validate(&wasm(src), &opts_v0()).unwrap_err();
         assert!(err.to_string().contains("floating-point local"), "{err}");
     }
-
-    // Rows repeat `tests/guard_native.rs`: the Rust validator must accept and
-    // reject exactly what the native checker does.
-    #[test]
-    fn memory_table_and_guard_bound_limits_match_the_native_checker() {
-        let rows = [
-            ("(memory 1)", "", 10, true),
-            ("(memory 64)", "(table 1024 funcref)", 10, true),
-            ("(memory 65)", "", 10, false),
-            ("(memory 0)", "", 10, false),
-            ("", "", 10, false),
-            ("(memory 1)", "(table 1025 funcref)", 10, false),
-            ("(memory 1)", "", 0, false),
-            ("(memory 1)", "", 65536, false),
-            ("(memory 1)", "", -1, false),
-        ];
-        for (memory, table, maxiter, ok) in rows {
-            let src = format!(
-                r#"
-                (module
-                  (import "env" "_g" (func $g (param i32 i32) (result i32)))
-                  {memory}
-                  {table}
-                  (func $hook (param i32) (result i64)
-                    (loop $l
-                      (call $g (i32.const 1) (i32.const {maxiter}))
-                      drop
-                      (br_if $l (i32.const 0)))
-                    (i64.const 0))
-                  (export "hook" (func $hook)))
-                "#
-            );
-            let result = validate(&wasm(&src), &opts_v0());
-            assert_eq!(
-                result.is_ok(),
-                ok,
-                "{memory} {table} maxiter={maxiter}: {result:?}"
-            );
-        }
-    }
 }

@@ -120,7 +120,10 @@ fn scan_formats(src: &str, names: &[&str], head_count: usize) -> Vec<Format> {
         // and then the `({` field-list opener.
         if let Some((head, amendment_seen)) = pending.take() {
             if !amendment_seen {
-                assert!(line.ends_with(','), "unrecognized amendment line {line:?}");
+                assert!(
+                    line == "uint256{}," || line.starts_with("feature") || line.starts_with("fix"),
+                    "unrecognized amendment line {line:?}"
+                );
                 pending = Some((head, true));
             } else {
                 match line.as_str() {
