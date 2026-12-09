@@ -181,6 +181,25 @@ pub trait TransactionCommonFields {
         self.field_source()
             .read_raw_opt(crate::sfield::sfHookName.code(), out)
     }
+
+    /// `sfTime` — UInt64, `soeOPTIONAL`.
+    ///
+    /// Dormant field; requires the `all-amendments` feature.
+    #[cfg(feature = "all-amendments")]
+    #[inline(always)]
+    fn time(&self) -> Result<Option<u64>> {
+        self.field_source().read_opt(crate::sfield::sfTime)
+    }
+
+    /// `sfJsonTxDelta` — Blob, `soeOPTIONAL`.
+    ///
+    /// Dormant field; requires the `all-amendments` feature.
+    #[cfg(feature = "all-amendments")]
+    #[inline(always)]
+    fn json_tx_delta_into<B: AsMut<[u8]> + ?Sized>(&self, out: &mut B) -> Result<Option<usize>> {
+        self.field_source()
+            .read_raw_opt(crate::sfield::sfJsonTxDelta.code(), out)
+    }
 }
 
 /// Transaction-common container accessors available on slot-backed views.

@@ -338,6 +338,16 @@ pub const sfIssuerNode: SField<u64> = SField::new((3 << 16) + 27);
 /// Dormant on Xahau mainnet; requires the `all-amendments` feature.
 #[cfg(feature = "all-amendments")]
 pub const sfSubjectNode: SField<u64> = SField::new((3 << 16) + 28);
+/// C: `sfLastTxnTime` (sfcodes.h) — UInt64, read as [`u64`].
+///
+/// Dormant on Xahau mainnet; requires the `all-amendments` feature.
+#[cfg(feature = "all-amendments")]
+pub const sfLastTxnTime: SField<u64> = SField::new((3 << 16) + 95);
+/// C: `sfTime` (sfcodes.h) — UInt64, read as [`u64`].
+///
+/// Dormant on Xahau mainnet; requires the `all-amendments` feature.
+#[cfg(feature = "all-amendments")]
+pub const sfTime: SField<u64> = SField::new((3 << 16) + 96);
 /// C: `sfTouchCount` (sfcodes.h) — UInt64, read as [`u64`].
 pub const sfTouchCount: SField<u64> = SField::new((3 << 16) + 97);
 /// C: `sfAccountIndex` (sfcodes.h) — UInt64, read as [`u64`].
@@ -651,6 +661,11 @@ pub const sfMPTokenMetadata: SField<crate::types::Opaque> = SField::new((7 << 16
 /// Dormant on Xahau mainnet; requires the `all-amendments` feature.
 #[cfg(feature = "all-amendments")]
 pub const sfCredentialType: SField<crate::types::Opaque> = SField::new((7 << 16) + 32);
+/// C: `sfJsonTxDelta` (sfcodes.h) — Blob, read as [`crate::types::Opaque`].
+///
+/// Dormant on Xahau mainnet; requires the `all-amendments` feature.
+#[cfg(feature = "all-amendments")]
+pub const sfJsonTxDelta: SField<crate::types::Opaque> = SField::new((7 << 16) + 95);
 /// C: `sfAppLoader` (sfcodes.h) — Blob, read as [`crate::types::Opaque`].
 ///
 /// Pending amendment; excluded by the `active-amendments` feature.
@@ -1532,6 +1547,18 @@ mod parity {
             ::rshooks_core::sfcodes::sfSubjectNode,
             "sfSubjectNode"
         );
+        #[cfg(feature = "all-amendments")]
+        assert_eq!(
+            super::sfLastTxnTime.code(),
+            ::rshooks_core::sfcodes::sfLastTxnTime,
+            "sfLastTxnTime"
+        );
+        #[cfg(feature = "all-amendments")]
+        assert_eq!(
+            super::sfTime.code(),
+            ::rshooks_core::sfcodes::sfTime,
+            "sfTime"
+        );
         assert_eq!(
             super::sfTouchCount.code(),
             ::rshooks_core::sfcodes::sfTouchCount,
@@ -2144,6 +2171,12 @@ mod parity {
             ::rshooks_core::sfcodes::sfCredentialType,
             "sfCredentialType"
         );
+        #[cfg(feature = "all-amendments")]
+        assert_eq!(
+            super::sfJsonTxDelta.code(),
+            ::rshooks_core::sfcodes::sfJsonTxDelta,
+            "sfJsonTxDelta"
+        );
         #[cfg(any(not(feature = "active-amendments"), feature = "all-amendments"))]
         assert_eq!(
             super::sfAppLoader.code(),
@@ -2715,6 +2748,6 @@ mod parity {
             ::rshooks_core::sfcodes::sfRemarks,
             "sfRemarks"
         );
-        assert_eq!(335, 335, "generated for 335 constants");
+        assert_eq!(338, 338, "generated for 338 constants");
     }
 }

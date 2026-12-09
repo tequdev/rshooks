@@ -12,7 +12,9 @@
     clippy::indexing_slicing
 )]
 
-use rshooks_build::{NativeGuardError, Options, clean, validate_guards_native};
+use rshooks_build::{NativeGuardError, Options, clean, validate, validate_guards_native};
+
+mod common;
 
 /// Drift tripwire against `vendor/xahaud/SHA256SUMS` (the source of truth for
 /// the vendored hashes, regenerated only by `scripts/sync-vendor.sh`): an
@@ -188,5 +190,61 @@ fn native_checker_reports_exception_not_ub_on_malformed_leb128() {
             );
         }
         other => panic!("expected Exception, got {other:?}"),
+    }
+}
+
+/// Memory/table section limits and the signed `_g` bound (`Guard.h`,
+/// `Enum.h` `max_*`). Each row is
+/// `(memory decl, table decl, maxiter, expected log fragment)`; `None` is
+/// the accepted shape. The Rust validator must agree with the native verdict.
+#[test]
+fn native_checker_enforces_memory_table_and_guard_bound_limits() {
+    let rows: &[(&str, &str, i32, Option<&str>)] = &[
+        ("(memory 1)", "", 10, None),
+        ("(memory 64)", "(table 1024 funcref)", 10, None),
+        ("(memory 65)", "", 10, Some("more than 64 pages")),
+        ("(memory 0)", "", 10, Some("did not declare a memory")),
+        ("", "", 10, Some("did not declare a memory")),
+        (
+            "(memory 1)",
+            "(table 1025 funcref)",
+            10,
+            Some("more than 1024 elements"),
+        ),
+        ("(memory 1)", "", 0, Some("maxiter must be a constant")),
+        ("(memory 1)", "", 65536, Some("maxiter must be a constant")),
+        ("(memory 1)", "", -1, Some("maxiter must be a constant")),
+    ];
+    for &(memory, table, maxiter, expect) in rows {
+        let src = format!(
+            r#"
+            (module
+              (import "env" "_g" (func $g (param i32 i32) (result i32)))
+              {memory}
+              {table}
+              (func $hook (param i32) (result i64)
+                (local $i i32)
+                (loop $l
+                  (call $g (i32.const 1) (i32.const {maxiter}))
+                  drop
+                  (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                  (br_if $l (i32.lt_u (local.get $i) (i32.const 10))))
+                {nops}
+                (i64.const 0))
+              (export "hook" (func $hook)))
+            "#,
+            nops = "nop ".repeat(80),
+        );
+        let w = common::strip_custom_sections(&wat::parse_str(&src).expect("fixture is valid wat"));
+        let label = format!("{memory} {table} maxiter={maxiter}");
+        let rust = validate(&w, &Options::default());
+        assert_eq!(rust.is_ok(), expect.is_none(), "{label}: {rust:?}");
+        match (validate_guards_native(&w), expect) {
+            (Ok(_), None) => {}
+            (Err(NativeGuardError::Invalid { log, .. }), Some(fragment)) => {
+                assert!(log.contains(fragment), "{label}: {log}");
+            }
+            (other, _) => panic!("{label}: unexpected {other:?}"),
+        }
     }
 }

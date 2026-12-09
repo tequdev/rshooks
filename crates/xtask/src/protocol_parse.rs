@@ -94,7 +94,7 @@ pub struct FieldEntry {
     pub extras: Vec<String>,
 }
 
-/// One `TRANSACTION(tag, value, name, fields)` invocation.
+/// One `TRANSACTION(tag, value, name, amendment, fields)` invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TxDecl {
     /// The `tt*` tag (`ttPAYMENT`).
@@ -608,9 +608,9 @@ pub fn parse_transactions(src: &str) -> Result<Vec<TxDecl>> {
             );
         }
         let args = split_top_level(&inv.args)?;
-        let [tag, value, name, fields] = args.as_slice() else {
+        let [tag, value, name, _amendment, fields] = args.as_slice() else {
             bail!(
-                "TRANSACTION at transactions.macro line {} takes 4 arguments, found {}",
+                "TRANSACTION at transactions.macro line {} takes 5 arguments, found {}",
                 inv.line,
                 args.len()
             );
@@ -877,7 +877,7 @@ LEDGER_ENTRY(ltTICKET, 0x0054, Ticket, ticket, ({
     fn parses_a_transaction_with_extras_and_a_trailing_comma() {
         let src = "\
 /** This transaction type executes a payment. */
-TRANSACTION(ttPAYMENT, 0, Payment, ({
+TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({
     {sfDestination, soeREQUIRED},
     {sfAmount, soeREQUIRED, soeMPTSupported},
     {sfPaths, soeDEFAULT},
@@ -913,7 +913,7 @@ TRANSACTION(ttPAYMENT, 0, Payment, ({
 
     #[test]
     fn parses_an_empty_field_list() {
-        let txs = parse_transactions("TRANSACTION(ttDID_DELETE, 59, DIDDelete, ({}))\n")
+        let txs = parse_transactions("TRANSACTION(ttDID_DELETE, 59, DIDDelete, uint256{}, ({}))\n")
             .unwrap_or_else(|e| panic!("{e:#}"));
         assert_eq!(txs.len(), 1);
         assert!(txs[0].fields.is_empty());
@@ -1019,7 +1019,7 @@ InnerObjectFormats::InnerObjectFormats()
     #[test]
     fn unknown_presence_token_is_an_error() {
         let msg = err(parse_transactions(
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({{sfAmount, soeMAYBE}}))\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({{sfAmount, soeMAYBE}}))\n",
         ));
         assert!(msg.contains("soeMAYBE"), "{msg}");
     }
@@ -1028,33 +1028,35 @@ InnerObjectFormats::InnerObjectFormats()
     fn malformed_field_entry_is_an_error() {
         // A field entry with no presence token.
         let msg = err(parse_transactions(
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({{sfAmount}}))\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({{sfAmount}}))\n",
         ));
         assert!(msg.contains("presence"), "{msg}");
 
         // A bare token where a `{...}` entry belongs.
         let msg = err(parse_transactions(
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({sfAmount}))\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({sfAmount}))\n",
         ));
         assert!(msg.contains("not a `{...}` group"), "{msg}");
 
         // An entry naming something that is not an `sf*` field.
         let msg = err(parse_transactions(
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({{notAField, soeREQUIRED}}))\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({{notAField, soeREQUIRED}}))\n",
         ));
         assert!(msg.contains("sf*"), "{msg}");
     }
 
     #[test]
     fn unknown_macro_invocation_is_an_error() {
-        let msg = err(parse_transactions("PSEUDO_TRANSACTION(ttX, 1, X, ({}))\n"));
+        let msg = err(parse_transactions(
+            "PSEUDO_TRANSACTION(ttX, 1, X, uint256{}, ({}))\n",
+        ));
         assert!(msg.contains("PSEUDO_TRANSACTION"), "{msg}");
     }
 
     #[test]
     fn stray_text_in_a_macro_file_is_an_error() {
         let msg = err(parse_transactions(
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({}))\nstray_token\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({}))\nstray_token\n",
         ));
         assert!(msg.contains("stray_token"), "{msg}");
     }

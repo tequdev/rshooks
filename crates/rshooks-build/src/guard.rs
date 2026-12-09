@@ -9,6 +9,10 @@ use anyhow::{Context, Result};
 
 use crate::ir;
 
+/// The largest `_g` iteration bound the checker accepts (`Enum.h`
+/// `max_guard_iterations`).
+const MAX_GUARD_ITERATIONS: i32 = 0xFFFF;
+
 /// One `loop` site found while scanning a function body.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LoopSite {
@@ -252,9 +256,10 @@ pub(crate) fn scan_function_loops(
 
 /// Peeks (without consuming `reader`) at the next few operators to check for
 /// the guard prologue `i32.const; i32.const; call $_g`. The second constant
-/// (`maxiter`) must be non-zero: the upstream checker rejects a zero
-/// `maxiter` outright (`Guard.h` "Guard call cannot specify 0 maxiter"), so
-/// a zero-`maxiter` prologue counts as unguarded here too.
+/// (`maxiter`) must be a signed constant in `1..=MAX_GUARD_ITERATIONS`: the
+/// upstream checker rejects any other bound (`Guard.h` "Guard call maxiter
+/// must be a constant between 1 and 65535"), so such a prologue counts as
+/// unguarded here too.
 fn is_guard_prologue(reader: &wasmparser::OperatorsReader, g_index: Option<u32>) -> Result<bool> {
     let Some(g_index) = g_index else {
         return Ok(false);
@@ -269,7 +274,8 @@ fn is_guard_prologue(reader: &wasmparser::OperatorsReader, g_index: Option<u32>)
     if r.eof() {
         return Ok(false);
     }
-    if !matches!(r.read()?, wasmparser::Operator::I32Const { value } if value != 0) {
+    if !matches!(r.read()?, wasmparser::Operator::I32Const { value } if (1..=MAX_GUARD_ITERATIONS).contains(&value))
+    {
         return Ok(false);
     }
     if r.eof() {
@@ -375,20 +381,32 @@ mod tests {
     }
 
     #[test]
-    fn is_guard_prologue_zero_maxiter_is_false() {
-        // `Guard.h` rejects a zero `maxiter` outright ("Guard call cannot
-        // specify 0 maxiter"), so a zero-maxiter prologue must count as
-        // unguarded here too.
-        let bytes = body_bytes(&[
-            wasm_encoder::Instruction::Loop(wasm_encoder::BlockType::Empty),
-            wasm_encoder::Instruction::I32Const(1),
-            wasm_encoder::Instruction::I32Const(0),
-            wasm_encoder::Instruction::Call(3),
-            wasm_encoder::Instruction::End,
-        ]);
-        let body = parse_body(&bytes);
-        let r = reader_after_loop(&body);
-        assert!(!is_guard_prologue(&r, Some(3)).expect("valid"));
+    fn is_guard_prologue_maxiter_outside_one_to_65535_is_false() {
+        // `Guard.h` reads `maxiter` as a signed LEB and accepts only
+        // `1..=max_guard_iterations`; a negative constant is a huge
+        // `uint32_t` at runtime.
+        for (maxiter, guarded) in [
+            (0, false),
+            (1, true),
+            (0xFFFF, true),
+            (0x1_0000, false),
+            (-1, false),
+        ] {
+            let bytes = body_bytes(&[
+                wasm_encoder::Instruction::Loop(wasm_encoder::BlockType::Empty),
+                wasm_encoder::Instruction::I32Const(1),
+                wasm_encoder::Instruction::I32Const(maxiter),
+                wasm_encoder::Instruction::Call(3),
+                wasm_encoder::Instruction::End,
+            ]);
+            let body = parse_body(&bytes);
+            let r = reader_after_loop(&body);
+            assert_eq!(
+                is_guard_prologue(&r, Some(3)).expect("valid"),
+                guarded,
+                "maxiter {maxiter}"
+            );
+        }
     }
 
     #[test]
