@@ -252,6 +252,7 @@ fn cleaner_trims_trailing_zeros_from_active_data_segment() {
 const GUARDED_LOOP_HOOK: &str = r#"
 (module
   (import "env" "_g" (func $g (param i32 i32) (result i32)))
+  (memory 1)
   (func $hook (param i32) (result i64)
     (local $i i32)
     (loop $l
@@ -428,6 +429,7 @@ const MINIMAL_HOOK_ALREADY_CLEAN: &str = r#"
 (module
   (import "env" "_g" (func $g (param i32 i32) (result i32)))
   (import "env" "accept" (func $accept (param i32 i32 i64) (result i64)))
+  (memory 1)
   (func $hook (param i32) (result i64)
     (call $accept (i32.const 0) (i32.const 0) (i64.const 0)))
   (export "hook" (func $hook)))
@@ -804,8 +806,11 @@ fn run_pipeline_reports_fee_relevant_size() {
     // import `_g`, regardless of loops. `GUARDED_LOOP_HOOK` calls
     // `_g` in a properly guarded loop, so it clears that gate and exercises
     // the fee-reporting behavior this test is actually about.
+    // wasm-opt drops a memory that is neither exported nor used, so export it
+    // as rustc output does; the cleaner strips the export again.
+    let src = GUARDED_LOOP_HOOK.replace("(memory 1)", r#"(memory 1) (export "memory" (memory 0))"#);
     let (out, report) =
-        rshooks_build::run_pipeline(&wasm(GUARDED_LOOP_HOOK), &opts()).expect("pipeline succeeds");
+        rshooks_build::run_pipeline(&wasm(&src), &opts()).expect("pipeline succeeds");
     assert!(!out.is_empty());
     assert!(report.warnings.is_empty() || report.warnings.iter().all(|w| !w.contains("INVALID")));
     assert!(
