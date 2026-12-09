@@ -761,7 +761,7 @@ mod tests {
     fn build_with(sfields: &str, sfcodes: &[ConstSpec]) -> Result<ProtocolFormats> {
         build(
             sfields,
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({{sfAmount, soeREQUIRED}}))\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({{sfAmount, soeREQUIRED}}))\n",
             "",
             "static const std::initializer_list<SOElement> commonFields{{sfFlags, soeOPTIONAL}};\n",
             "static const std::initializer_list<SOElement> commonFields{{sfFlags, soeREQUIRED}};\n",
@@ -833,7 +833,7 @@ UNTYPED_SFIELD(sfSigner, OBJECT, 16)
     fn a_format_referencing_an_undeclared_field_is_an_error() {
         let msg = match build(
             MINIMAL_SFIELDS,
-            "TRANSACTION(ttPAYMENT, 0, Payment, ({{sfNotDeclared, soeREQUIRED}}))\n",
+            "TRANSACTION(ttPAYMENT, 0, Payment, uint256{}, ({{sfNotDeclared, soeREQUIRED}}))\n",
             "",
             "static const std::initializer_list<SOElement> commonFields{{sfFlags, soeOPTIONAL}};\n",
             "static const std::initializer_list<SOElement> commonFields{{sfFlags, soeREQUIRED}};\n",

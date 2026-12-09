@@ -223,6 +223,10 @@ pub const sfMPTAmount: u32 = (3 << 16) + 26;
 pub const sfIssuerNode: u32 = (3 << 16) + 27;
 /// C: `sfSubjectNode` (sfcodes.h)
 pub const sfSubjectNode: u32 = (3 << 16) + 28;
+/// C: `sfLastTxnTime` (sfcodes.h)
+pub const sfLastTxnTime: u32 = (3 << 16) + 95;
+/// C: `sfTime` (sfcodes.h)
+pub const sfTime: u32 = (3 << 16) + 96;
 /// C: `sfTouchCount` (sfcodes.h)
 pub const sfTouchCount: u32 = (3 << 16) + 97;
 /// C: `sfAccountIndex` (sfcodes.h)
@@ -461,6 +465,8 @@ pub const sfProvider: u32 = (7 << 16) + 30;
 pub const sfMPTokenMetadata: u32 = (7 << 16) + 31;
 /// C: `sfCredentialType` (sfcodes.h)
 pub const sfCredentialType: u32 = (7 << 16) + 32;
+/// C: `sfJsonTxDelta` (sfcodes.h)
+pub const sfJsonTxDelta: u32 = (7 << 16) + 95;
 /// C: `sfAppLoader` (sfcodes.h)
 pub const sfAppLoader: u32 = (7 << 16) + 96;
 /// C: `sfHookName` (sfcodes.h)

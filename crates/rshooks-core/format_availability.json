@@ -182,7 +182,10 @@
     "sfAppLoaderSequence": "pending",
     "sfCredentialIDs": "dormant",
     "sfIssuingChainIssue": "dormant",
+    "sfJsonTxDelta": "dormant",
+    "sfLastTxnTime": "dormant",
     "sfLockingChainIssue": "dormant",
-    "sfManifestID": "pending"
+    "sfManifestID": "pending",
+    "sfTime": "dormant"
   }
 }

@@ -1020,6 +1020,24 @@
       "extras": []
     },
     {
+      "name": "sfLastTxnTime",
+      "sti": "UINT64",
+      "sti_code": 3,
+      "field_code": 95,
+      "code": 196703,
+      "typed": true,
+      "extras": []
+    },
+    {
+      "name": "sfTime",
+      "sti": "UINT64",
+      "sti_code": 3,
+      "field_code": 96,
+      "code": 196704,
+      "typed": true,
+      "extras": []
+    },
+    {
       "name": "sfTouchCount",
       "sti": "UINT64",
       "sti_code": 3,
@@ -2106,6 +2124,18 @@
       "extras": []
     },
     {
+      "name": "sfJsonTxDelta",
+      "sti": "VL",
+      "sti_code": 7,
+      "field_code": 95,
+      "code": 458847,
+      "typed": true,
+      "extras": [
+        "SField::sMD_Default",
+        "SField::notSigning"
+      ]
+    },
+    {
       "name": "sfAppLoader",
       "sti": "VL",
       "sti_code": 7,
@@ -3183,6 +3213,16 @@
     },
     {
       "sfield": "sfHookName",
+      "presence": "optional",
+      "extras": []
+    },
+    {
+      "sfield": "sfTime",
+      "presence": "optional",
+      "extras": []
+    },
+    {
+      "sfield": "sfJsonTxDelta",
       "presence": "optional",
       "extras": []
     }
@@ -5910,6 +5950,11 @@
         },
         {
           "sfield": "sfManifestID",
+          "presence": "optional",
+          "extras": []
+        },
+        {
+          "sfield": "sfLastTxnTime",
           "presence": "optional",
           "extras": []
         }

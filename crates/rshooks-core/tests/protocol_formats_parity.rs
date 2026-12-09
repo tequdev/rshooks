@@ -99,6 +99,7 @@ fn parse_field_line(line: &str) -> Vec<String> {
 fn scan_formats(src: &str, names: &[&str], head_count: usize) -> Vec<Format> {
     let mut out: Vec<Format> = Vec::new();
     let mut open: Option<Format> = None;
+    let mut pending: Option<(Vec<String>, bool)> = None;
 
     for line in uncommented(src) {
         if line.is_empty() {
@@ -113,6 +114,29 @@ fn scan_formats(src: &str, names: &[&str], head_count: usize) -> Vec<Format> {
             continue;
         }
         if line.starts_with('#') {
+            continue;
+        }
+        // `TRANSACTION(tag, value, name,` continues with an `amendment,` line
+        // and then the `({` field-list opener.
+        if let Some((head, amendment_seen)) = pending.take() {
+            if !amendment_seen {
+                assert!(line.ends_with(','), "unrecognized amendment line {line:?}");
+                pending = Some((head, true));
+            } else {
+                match line.as_str() {
+                    "({" => {
+                        open = Some(Format {
+                            head,
+                            fields: Vec::new(),
+                        })
+                    }
+                    "({}))" => out.push(Format {
+                        head,
+                        fields: Vec::new(),
+                    }),
+                    other => panic!("unrecognized field-list opener {other:?}"),
+                }
+            }
             continue;
         }
         let Some(name) = names.iter().find(|n| line.starts_with(&format!("{n}("))) else {
@@ -139,6 +163,7 @@ fn scan_formats(src: &str, names: &[&str], head_count: usize) -> Vec<Format> {
         assert_eq!(head.len(), head_count + 1, "{line:?}");
 
         match tail {
+            "" => pending = Some((head, false)),
             "({" => {
                 open = Some(Format {
                     head,
@@ -152,7 +177,10 @@ fn scan_formats(src: &str, names: &[&str], head_count: usize) -> Vec<Format> {
             other => panic!("unrecognized field-list opener {other:?} in {line:?}"),
         }
     }
-    assert!(open.is_none(), "unterminated field list");
+    assert!(
+        open.is_none() && pending.is_none(),
+        "unterminated field list"
+    );
     out
 }
 

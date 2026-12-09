@@ -1610,6 +1610,15 @@ impl AccountRoot {
     pub fn manifest_id(&self) -> Result<Option<crate::types::Hash>> {
         self.src.read_opt(crate::sfield::sfManifestID)
     }
+
+    /// `sfLastTxnTime` — UInt64, `soeOPTIONAL`.
+    ///
+    /// Dormant field; requires the `all-amendments` feature.
+    #[cfg(feature = "all-amendments")]
+    #[inline(always)]
+    pub fn last_txn_time(&self) -> Result<Option<u64>> {
+        self.src.read_opt(crate::sfield::sfLastTxnTime)
+    }
 }
 
 impl LedgerEntryCommonFields for AccountRoot {
